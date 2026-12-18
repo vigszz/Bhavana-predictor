@@ -13,11 +13,12 @@ from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from preprocessing import MAX_LENGTH, prepare
+
 BASE_DIR = Path(__file__).resolve().parent
 ARTIFACTS = BASE_DIR / "Artifacts"
 STATIC = BASE_DIR / "static"
 LABELS = ("sadness", "joy", "love", "anger", "fear", "surprise")
-MAX_LENGTH = 50
 log = logging.getLogger("uvicorn.error")
 inference_lock = Lock()
 
@@ -30,6 +31,9 @@ class PredictionResponse(BaseModel):
     text: str
     predicted_emotion: str
     confidence: float
+    token_count: int
+    unknown_tokens: int
+    truncated: bool
     all_probabilites: dict[str, float]  # Existing frontend spelling.
 
 
@@ -108,13 +112,19 @@ def predict(payload: TextInput):
     if job.exception() is not None:
         raise HTTPException(503, "Model unavailable. Please contact the site owner.")
     model, tokenizer, pad_sequences = job.result()
+    try:
+        tokens, unknown, truncated = prepare(payload.text, tokenizer)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     with inference_lock:
-        sequences = tokenizer.texts_to_sequences([payload.text])
-        inputs = pad_sequences(sequences, maxlen=MAX_LENGTH, padding="post", truncating="post")
+        inputs = pad_sequences([tokens], maxlen=MAX_LENGTH, padding="post", truncating="post")
         scores = model.predict(inputs, verbose=0)[0]
     best = int(scores.argmax())
     return PredictionResponse(
         text=payload.text,
+        token_count=len(tokens),
+        unknown_tokens=unknown,
+        truncated=truncated,
         predicted_emotion=LABELS[best],
         confidence=float(scores[best]),
         all_probabilites=dict(zip(LABELS, map(float, scores), strict=True)),

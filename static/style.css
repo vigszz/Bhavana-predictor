@@ -109,3 +109,11 @@ form{padding:10px}textarea{min-height:76px;font-size:16px}.controls{gap:4px}#go{
 @media(max-width:560px){#tiles,#pipeline{grid-template-columns:1fr}#pipeline article:after{display:none}.row{grid-template-columns:25px 70px 1fr 60px;font-size:14px}}
 .paused *,.paused *:before,.paused *:after{animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+#startup{color:var(--muted);font-size:14px;margin:10px 0 0}
+#status{white-space:nowrap}
+@media(max-width:480px){
+ .brand{font-size:22px;gap:6px}
+ .brand svg{width:24px}
+ #status{padding:6px 9px;font-size:11px}
+ header .wrap{gap:6px}
+}
