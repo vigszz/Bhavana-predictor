@@ -3,11 +3,11 @@ const $=id=>document.getElementById(id),root=document.documentElement;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const emotions={
  joy:['#FBBF24','#FB923C','I finally got my dream job!','Delight and excitement','Your words may carry a sense of positivity and excitement.','M20 1v5m0 28v5M1 20h5m28 0h5M6 6l4 4m20 20 4 4M6 34l4-4m20-20 4-4M20 10a10 10 0 1 1-.01 0M15 21q5 8 10 0'],
- sadness:['#60A5FA','#6366F1','I miss the way things used to be.','Loss and reflection','Your words suggest sadness or reflection.','M20 2C15 11 6 17 6 25a14 14 0 0 0 28 0C34 17 25 11 20 2ZM11 24q6-4 10 0t9 0M13 29q4-3 8 0t7 0'],
- love:['#F472B6','#FB7185',"I can't stop thinking about you.",'Affection and connection','Your words may express warmth, affection and emotional connection.','M20 36C-16 12 12-4 20 11C28-4 56 12 20 36ZM20 29Q4 16 15 14L20 18 25 14Q36 16 20 29Z'],
+ sadness:['#60A5FA','#6366F1','I feel sad and lonely today.','Loss and reflection','Your words suggest sadness or reflection.','M20 2C15 11 6 17 6 25a14 14 0 0 0 28 0C34 17 25 11 20 2ZM11 24q6-4 10 0t9 0M13 29q4-3 8 0t7 0'],
+ love:['#F472B6','#FB7185',"I feel loved and cherished by my family.",'Affection and connection','Your words may express warmth, affection and emotional connection.','M20 36C-16 12 12-4 20 11C28-4 56 12 20 36ZM20 29Q4 16 15 14L20 18 25 14Q36 16 20 29Z'],
  anger:['#EF4444','#F97316','I am so frustrated with everything.','Frustration and tension','Your words suggest frustration or strong dissatisfaction.','M23 2 6 24H18L15 38 35 15H22ZM4 13l5-6m22 26 5-7'],
- fear:['#8B5CF6','#475569',"I'm nervous about tomorrow.",'Worry and uncertainty','Your words may reflect uncertainty or apprehension.','M2 20Q20-5 38 20Q20 45 2 20ZM20 12a8 8 0 1 1-.01 0M20 16v8M11 4l2 3m16-3-2 3'],
- surprise:['#22D3EE','#A3E635','I never expected this to happen!','Wonder and discovery','Your words suggest an unexpected reaction or discovery.','M20 1Q21 19 39 20Q21 21 20 39Q19 21 1 20Q19 19 20 1ZM5 4v8M1 8h8m24 20v8m-4-4h8']
+ fear:['#8B5CF6','#475569',"I am nervous about tomorrow.",'Worry and uncertainty','Your words may reflect uncertainty or apprehension.','M2 20Q20-5 38 20Q20 45 2 20ZM20 12a8 8 0 1 1-.01 0M20 16v8M11 4l2 3m16-3-2 3'],
+ surprise:['#22D3EE','#A3E635','I feel so surprised and amazed by the unexpected news!','Wonder and discovery','Your words suggest an unexpected reaction or discovery.','M20 1Q21 19 39 20Q21 21 20 39Q19 21 1 20Q19 19 20 1ZM5 4v8M1 8h8m24 20v8m-4-4h8']
 };
 const keys=Object.keys(emotions),cap=k=>k[0].toUpperCase()+k.slice(1),pct=n=>(n*100).toFixed(2)+'%';
 function add(parent,tag,value,cls){
@@ -136,7 +136,7 @@ function toast(msg){
 }
 function sync(){
  $('count').textContent=words.value.length+' / 2000';
- go.disabled=busy||!words.value.trim()||words.value.length>2000;
+ go.disabled=!ready||busy||!words.value.trim()||words.value.length>2000;
  $('clear').disabled=busy||!words.value;
 }
 function edit(){
@@ -153,20 +153,44 @@ function example(sentence){
  if(busy)return toast('Please wait for this analysis to finish.');
  clearInterval(typing);words.value='';edit();words.focus({preventScroll:true});$('editor').scrollIntoView({block:'center'});
  if(!sentence||reduced.matches){words.value=sentence;edit();return}
- let i=0;typing=setInterval(()=>{words.value=sentence.slice(0,++i);edit();if(i>=sentence.length)clearInterval(typing)},16);
+ go.disabled=true;let i=0;typing=setInterval(()=>{words.value=sentence.slice(0,++i);edit();if(i>=sentence.length)clearInterval(typing);else go.disabled=true},16);
 }
 $('again').onclick=$('clear').onclick=()=>example('');
-function status(ok){$('status').textContent=ok?'API online':'API offline';$('status').style.setProperty('--dot',ok?'#52e6ac':'#fc8888')}
-let checking=false,revision=0;
+let ready=false,checking=false,revision=0,healthTimer;
+function status(mode){
+ const [label,color,help]={
+  online:['API online','#52e6ac',''],
+  loading:['Starting…','#ffc973','The model is warming up. You can type while you wait.'],
+  offline:['API offline','#fc8888','Cannot reach the server. Retrying automatically.'],
+  failed:['Unavailable','#fc8888','The model failed to load. Please try again later.']
+ }[mode];
+ ready=mode==='online';
+ $('status').textContent=label;
+ $('status').style.setProperty('--dot',color);
+ $('startup').textContent=help;
+ $('startup').hidden=!help;
+ sync();
+ clearTimeout(healthTimer);
+ if(!document.hidden)healthTimer=setTimeout(health,ready?45000:5000);
+}
 async function health(){
  if(checking||document.hidden)return;
- checking=true;const rev=revision;
+ checking=true;
+ const rev=revision;
  try{
- const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(60000)});
- const ok=r.ok&&(await r.json()).model_loaded===true;if(rev===revision)status(ok);
- }catch{if(rev===revision)status(false)}finally{checking=false}
+  const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const data=await r.json();
+  if(rev!==revision)return;
+  if(r.ok&&data.model_loaded===true)status('online');
+  else if(data.status==='Model loading failed')status('failed');
+  else status(r.ok&&data.model_loaded===false?'loading':'offline');
+ }catch{
+  if(rev===revision)status('offline');
+ }finally{checking=false}
 }
-health();setInterval(health,45000);window.addEventListener('online',health);
+health();
+window.addEventListener('online',health);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)health()});
 function valid(data){
  const prob=n=>Number.isFinite(n)&&n>=0&&n<=1;
  if(!data||typeof data.text!=='string'||!data.text.trim()||data.text.length>2000||!keys.includes(data.predicted_emotion)||!prob(data.confidence))return false;
@@ -174,7 +198,7 @@ function valid(data){
  return keys.every(k=>prob(scores?.[k])&&scores[k]<=data.confidence+1e-5)&&Math.abs(scores[data.predicted_emotion]-data.confidence)<1e-5&&Math.abs(keys.reduce((s,k)=>s+scores[k],0)-1)<.01;
 }
 form.onsubmit=async e=>{
- e.preventDefault();if(busy||!words.value.trim()||words.value.length>2000)return;
+ e.preventDefault();if(!ready||busy||!words.value.trim()||words.value.length>2000)return;
  clearInterval(typing);edit();busy=true;words.readOnly=true;sync();state='analyzing';
  form.classList.add('busy');form.setAttribute('aria-busy','true');
  const arrow=go.lastElementChild,feedback=['Reading your words…','Processing emotional patterns…','Analyzing context…','Waiting for the server to warm up…'];
@@ -186,14 +210,14 @@ form.onsubmit=async e=>{
  if(!response.ok){
  const detail=data?.detail;
  if(response.status===422)throw Error((typeof detail==='string'?detail:Array.isArray(detail)?detail.map(x=>x?.msg).filter(Boolean).join(' '):'')||'Check your sentence and try again.');
- if([502,503,504].includes(response.status)){revision++;status(false);throw Error('The model is unavailable or still starting. Please retry shortly.')}
+ if([502,503,504].includes(response.status)){revision++;status(response.headers.has('Retry-After')?'loading':'offline');throw Error('Please retry when the API is online.')}
  throw Error('The server could not analyze this text. Please try again.');
  }
  if(!valid(data)||data.text!==words.value)throw Error('Unexpected model response. Check the API and retry.');
- revision++;status(true);show(data);
+ revision++;status('online');show(data);
  }catch(err){
  state='error';let msg=err.message;
- if(err.name==='TimeoutError'||err instanceof TypeError){revision++;status(false);msg=err instanceof TypeError?'Cannot reach Emora. Check your connection and retry.':'Request timed out. The server may still be starting. Please retry.'}
+ if(err.name==='TimeoutError'||err instanceof TypeError){revision++;status('offline');msg=err instanceof TypeError?'Cannot reach Bhavana. Check your connection and retry.':'Request timed out. The server may still be starting. Please retry.'}
  $('error').textContent=msg;toast(msg);
  }finally{
  clearInterval(timer);busy=false;words.readOnly=false;form.classList.remove('busy');form.removeAttribute('aria-busy');go.replaceChildren('Analyze emotion ',arrow);sync();
@@ -205,8 +229,16 @@ function show(data){
  words.value=data.text;sync();$('error').textContent='';
  const k=data.predicted_emotion,conf=data.confidence;
  theme(k,'result');$('winner').textContent=cap(k);icon($('winner'),emotions[k][5]);
- $('insight').textContent=emotions[k][4]+(conf<.5?' Confidence is below 50%. The model is uncertain about this prediction.':'');
- $('announce').textContent=cap(k)+', '+pct(conf)+' confidence. '+$('insight').textContent;
+ const runner=ordered(data).find(key=>key!==k);
+ const second=data.all_probabilites[runner];
+ const notes=[];
+ if(conf<.5||conf-second<.1){
+  notes.push('Uncertain result. '+cap(k)+' scored '+pct(conf)+', followed by '+cap(runner)+' at '+pct(second)+'. Try adding context.');
+ }else notes.push(emotions[k][4]);
+ if(data.unknown_tokens>0)notes.push('Unrecognized tokens: '+data.unknown_tokens+' of '+data.token_count+'.');
+ if(data.truncated)notes.push('Only the first 50 tokens were analyzed.');
+ $('insight').textContent=notes.join(' ');
+ $('announce').textContent=cap(k)+', '+pct(conf)+' model score. '+$('insight').textContent;
  $('bars').replaceChildren();
  const bars=ordered(data).map(key=>{
  const row=add($('bars'),'div',null,'row');row.style.setProperty('--c',emotions[key][0]);icon(row,emotions[key][5]);add(row,'span',cap(key));
@@ -224,7 +256,7 @@ function show(data){
 }
 $('copy').onclick=async()=>{
  const d=current;
- const text=['Emora',d.text,cap(d.predicted_emotion)+' · '+pct(d.confidence),...ordered(d).map(k=>cap(k)+' '+pct(d.all_probabilites[k]))].join('\n');
+ const text=['Bhavana',d.text,cap(d.predicted_emotion)+' · '+pct(d.confidence),...ordered(d).map(k=>cap(k)+' '+pct(d.all_probabilites[k]))].join('\n');
  try{await navigator.clipboard.writeText(text);toast('Result copied.')}catch{const tmp=add(document.body,'textarea',text,'sr');tmp.select();try{toast(document.execCommand('copy')?'Result copied.':'Clipboard access blocked.')}finally{tmp.remove()}}
 };
 $('png').onclick=()=>{
@@ -242,14 +274,14 @@ $('png').onclick=()=>{
  c.width=1200;c.height=Math.min(height,15000);g.scale(1,c.height/height);
  g.fillStyle='#0c0e19';g.fillRect(0,0,1200,height);
  const gradient=g.createLinearGradient(0,0,1200,0);gradient.addColorStop(0,emotions[k][0]);gradient.addColorStop(1,emotions[k][1]);g.fillStyle=gradient;g.fillRect(0,0,1200,12);
- g.font='bold 38px sans-serif';g.fillText('Emora   /   Emotion Intelligence',80,95);
+ g.font='bold 38px sans-serif';g.fillText('Bhavana   /   Emotion Intelligence',80,95);
  g.fillStyle='#eeeeff';g.font='28px sans-serif';lines.forEach((line,i)=>g.fillText(line,80,180+i*40));
  let y=280+lines.length*40;g.fillStyle=gradient;g.font='bold 68px sans-serif';g.fillText(cap(k)+'   '+pct(d.confidence),80,y);
  g.font='26px sans-serif';
  for(const key of ordered(d)){
  y+=72;const n=d.all_probabilites[key];g.fillStyle='white';g.fillText(cap(key),80,y);g.fillText(pct(n),980,y);g.fillStyle='#272936';g.fillRect(260,y-16,670,12);g.fillStyle=emotions[key][0];g.fillRect(260,y-16,670*n,12);
  }
- c.toBlob(blob=>{if(!blob)return toast('Image export unavailable.');const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='Emora-'+k+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)});
+ c.toBlob(blob=>{if(!blob)return toast('Image export unavailable.');const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='Bhavana-'+k+'.png';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000)});
 };
 const storageKey='emora.history.v1',drawer=$('drawer');
 function saved(){

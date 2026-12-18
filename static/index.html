@@ -1,32 +1,32 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Emora — Emotion Intelligence</title>
+<title>Bhavana — Emotion Intelligence</title>
 <meta name="description" content="Discover the emotions hidden within your words using deep learning.">
 <link rel="stylesheet" href="/static/style.css">
-<script src="/static/script.js" defer></script></head>
+<script src="/static/script.js" defer></script><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath stroke='%23a78bfa' stroke-width='5' stroke-linecap='round' d='M4 17v6m8-13v20m8-26v32m8-24v16m8-12v8'/%3E%3C/svg%3E"></head>
 <body id="top">
 <header><div class="wrap">
-<a class="brand" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="g"><stop stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="M4 17v6m8-13v20m8-26v32m8-24v16m8-12v8" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></svg>Emora</a>
+<a class="brand" href="#top"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="g"><stop stop-color="var(--a)"/><stop offset="1" stop-color="var(--b)"/></linearGradient></defs><path d="M4 17v6m8-13v20m8-26v32m8-24v16m8-12v8" stroke="url(#g)" stroke-width="5" stroke-linecap="round"/></svg>Bhavana</a>
 <nav id="nav"><a href="#analyzer">Analyzer</a><a href="#how">How it works</a><button id="historyBtn">History</button></nav>
-<small id="status">Checking</small><button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Toggle navigation">☰</button>
+<small id="status" role="status">Checking</small><button id="menu" aria-expanded="false" aria-controls="nav" aria-label="Toggle navigation">☰</button>
 </div></header>
 <main class="wrap">
 <section id="analyzer">
 <div id="intro"><small>AI-POWERED EMOTION ANALYSIS</small>
 <h1>Every sentence<br>has a <em>feeling.</em></h1>
 <p>Turn everyday language into emotional insights with a deep learning model trained to recognise six distinct emotions.</p></div>
-<figure><canvas id="orb" aria-hidden="true"></canvas><figcaption>EMORA &nbsp; / &nbsp; EMOTION INTELLIGENCE</figcaption></figure>
+<figure><canvas id="orb" aria-hidden="true"></canvas><figcaption>BHAVANA &nbsp; / &nbsp; EMOTION INTELLIGENCE</figcaption></figure>
 <div id="editor"><form>
 <textarea id="words" aria-label="Text to analyze" maxlength="2000" placeholder="What's on your mind today?"></textarea>
 <div class="controls"><button id="clear" type="button" aria-label="Clear text">×</button><small id="count">0 / 2000</small><button id="go" disabled>Analyze emotion <span>↗</span></button></div>
 </form><div id="error" role="alert"></div>
-<div id="chips"><small>Try an example</small></div></div>
+<p id="startup" aria-live="polite">Checking the model…</p><div id="chips"><small>Try an example</small></div></div>
 </section>
 <div id="announce" role="status" class="sr"></div>
 <section id="result" hidden aria-label="Analysis result">
-<div id="summary"><div><small>DETECTED EMOTION</small><h2 id="winner"></h2><p id="insight"></p></div>
-<div id="ring"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="50"/><circle cx="55" cy="55" r="50" pathLength="100" id="arc"/></svg><strong id="score"></strong>Model confidence</div></div>
+<div id="summary"><div><small>TOP PREDICTION</small><h2 id="winner"></h2><p id="insight"></p></div>
+<div id="ring"><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="50"/><circle cx="55" cy="55" r="50" pathLength="100" id="arc"/></svg><strong id="score"></strong>Model score</div></div>
 <h3>Emotional distribution</h3><div id="bars"></div>
 <div class="actions"><button id="again">Analyze another</button><button id="copy">Copy result</button><button id="png">Download PNG</button><button id="save">Save to history</button></div></section>
 <section class="reveal"><small>EMOTION EXPLORER</small><h2>Six emotions. <em>Infinite expressions.</em></h2><div id="tiles"></div></section>
@@ -34,7 +34,7 @@
 <div id="pipeline"></div>
 <p>Only the first 50 tokens are processed by the model.</p>
 <small>Bidirectional GRU &nbsp; / &nbsp; Keras · TensorFlow &nbsp; / &nbsp; FastAPI &nbsp; / &nbsp; 6 classes &nbsp; / &nbsp; 50 tokens max</small></section>
-<footer><a href="#top" aria-label="Back to top">↑</a><b>Emora</b> · Every sentence has a feeling.<p>Built by Vighnesh Sarmalkar<br>Powered by BiGRU, TensorFlow and FastAPI.</p>Emora predicts emotions expressed in text. Predictions may be inaccurate and are not psychological assessments.</footer>
+<footer><a href="#top" aria-label="Back to top">↑</a><b>Bhavana</b> · Every sentence has a feeling.<p>Built by Vighnesh Sarmalkar<br>Powered by BiGRU, TensorFlow and FastAPI.</p>Bhavana predicts emotions expressed in text. Predictions may be inaccurate and are not psychological assessments.</footer>
 </main>
 <dialog id="drawer" aria-label="Analysis history"><button id="close" aria-label="Close history">×</button><h2>History</h2><p>Saved only in this browser. The latest 20 results stay here.</p><div id="entries"></div><button id="erase">Clear all history</button></dialog>
 <dialog id="confirm"><h3>Delete all saved results?</h3><button id="cancel">Cancel</button><button id="yes">Delete all</button></dialog>
