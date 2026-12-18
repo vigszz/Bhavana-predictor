@@ -48,11 +48,11 @@ document.onpointermove=e=>{
  mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
  root.style.setProperty('--x',e.clientX+'px');root.style.setProperty('--y',e.clientY+'px');
 };
-document.querySelectorAll('.tile,#go').forEach(el=>{
+document.querySelectorAll('.tile').forEach(el=>{
  el.onpointermove=e=>{
  if(reduced.matches||e.pointerType==='touch')return;
  const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;
- el.style.transform=el.id?'translate('+x*9+'px,'+y*7+'px)':'perspective(700px) rotateX('+(-y*8)+'deg) rotateY('+x*8+'deg)';
+ el.style.transform='perspective(700px) rotateX('+(-y*8)+'deg) rotateY('+x*8+'deg)';
  };
  el.onpointerleave=()=>el.style.transform='';
 });
@@ -129,21 +129,21 @@ function restart(){cancelAnimationFrame(frame);root.classList.toggle('paused',do
 document.addEventListener('visibilitychange',restart);reduced.onchange=restart;window.onresize=restart;restart();
 root.addEventListener('transitionend',e=>{if(reduced.matches&&e.target===root)restart()});
 const words=$('words'),go=$('go'),form=go.form,placeholder=words.placeholder;
-let current=null,busy=false,typing,idle,toastTimer,animation,index=0;
+let current=null,busy=false,idle,toastTimer,animation,index=0;
 function toast(msg){
  const el=$('toast');($('drawer').open?$('drawer'):document.body).append(el);
  el.textContent=msg;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,3500);
 }
 function sync(){
  $('count').textContent=words.value.length+' / 2000';
- go.disabled=!ready||busy||!words.value.trim()||words.value.length>2000;
+ go.disabled=busy||!words.value.trim()||words.value.length>2000;
  $('clear').disabled=busy||!words.value;
 }
 function edit(){
  clearTimeout(idle);cancelAnimationFrame(animation);current=null;$('result').hidden=true;$('error').textContent='';
  theme('',words.value?'typing':'idle');idle=setTimeout(()=>{if(state==='typing')state='idle'},950);sync();
 }
-words.oninput=()=>{clearInterval(typing);edit()};
+words.oninput=edit;
 words.onpaste=e=>{if(e.clipboardData&&words.value.length-words.selectionEnd+words.selectionStart+e.clipboardData.getData('text').length>2000){e.preventDefault();toast('Please paste up to 2,000 characters.')}};
 words.onbeforeinput=e=>{if(e.data&&words.value.length-words.selectionEnd+words.selectionStart+e.data.length>2000){e.preventDefault();toast('2,000 character limit reached.')}};
 words.onfocus=()=>words.placeholder=placeholder;
@@ -151,34 +151,41 @@ setInterval(()=>{if(!document.hidden&&!reduced.matches&&!words.value&&document.a
 words.onkeydown=e=>{if((e.metaKey||e.ctrlKey)&&e.key==='Enter'){e.preventDefault();if(!go.disabled)form.requestSubmit()}};
 function example(sentence){
  if(busy)return toast('Please wait for this analysis to finish.');
- clearInterval(typing);words.value='';edit();words.focus({preventScroll:true});$('editor').scrollIntoView({block:'center'});
- if(!sentence||reduced.matches){words.value=sentence;edit();return}
- go.disabled=true;let i=0;typing=setInterval(()=>{words.value=sentence.slice(0,++i);edit();if(i>=sentence.length)clearInterval(typing);else go.disabled=true},16);
+ words.value=sentence;
+ edit();
+ words.focus({preventScroll:true});
+ $('editor').scrollIntoView({block:'center'});
 }
 $('again').onclick=$('clear').onclick=()=>example('');
 let ready=false,checking=false,revision=0,healthTimer;
 function status(mode){
  const [label,color,help]={
   online:['API online','#52e6ac',''],
-  loading:['Starting…','#ffc973','The model is warming up. You can type while you wait.'],
+  loading:['Starting…','#ffc973','The model is warming up. Select Analyze to start when ready.'],
   offline:['API offline','#fc8888','Cannot reach the server. Retrying automatically.'],
   failed:['Unavailable','#fc8888','The model failed to load. Please try again later.']
  }[mode];
  ready=mode==='online';
  $('status').textContent=label;
  $('status').style.setProperty('--dot',color);
- $('startup').textContent=help;
+ $('startup').textContent=busy&&mode==='loading'?'Your sentence will be analyzed automatically when the model is ready.':help;
  $('startup').hidden=!help;
  sync();
  clearTimeout(healthTimer);
  if(!document.hidden)healthTimer=setTimeout(health,ready?45000:5000);
+}
+function deadline(ms){
+ if(typeof AbortSignal.timeout==='function')return AbortSignal.timeout(ms);
+ const controller=new AbortController();
+ setTimeout(()=>controller.abort(),ms);
+ return controller.signal;
 }
 async function health(){
  if(checking||document.hidden)return;
  checking=true;
  const rev=revision;
  try{
-  const r=await fetch('/health',{cache:'no-store',signal:AbortSignal.timeout(12000)});
+  const r=await fetch('/health',{cache:'no-store',signal:deadline(12000)});
   const data=await r.json();
   if(rev!==revision)return;
   if(r.ok&&data.model_loaded===true)status('online');
@@ -198,14 +205,28 @@ function valid(data){
  return keys.every(k=>prob(scores?.[k])&&scores[k]<=data.confidence+1e-5)&&Math.abs(scores[data.predicted_emotion]-data.confidence)<1e-5&&Math.abs(keys.reduce((s,k)=>s+scores[k],0)-1)<.01;
 }
 form.onsubmit=async e=>{
- e.preventDefault();if(!ready||busy||!words.value.trim()||words.value.length>2000)return;
- clearInterval(typing);edit();busy=true;words.readOnly=true;sync();state='analyzing';
+ e.preventDefault();if(busy||!words.value.trim()||words.value.length>2000)return;
+ edit();busy=true;words.readOnly=true;sync();state='analyzing';
  form.classList.add('busy');form.setAttribute('aria-busy','true');
  const arrow=go.lastElementChild,feedback=['Reading your words…','Processing emotional patterns…','Analyzing context…','Waiting for the server to warm up…'];
  let i=0;const update=()=>{go.textContent=feedback[Math.min(i++,3)];$('announce').textContent=go.textContent};
  update();const timer=setInterval(update,2900);
  try{
- const response=await fetch('/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:words.value}),signal:AbortSignal.timeout(90000)});
+ // A delayed health check must not block a valid submission.
+ const signal=deadline(90000);
+ const request={method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:words.value}),signal};
+ let response=await fetch('/predict',request);
+ // Only retry when the API explicitly says the model is starting.
+ while(response.status===503&&response.headers.has('Retry-After')){
+  revision++;
+  status('loading');
+  clearInterval(timer);
+  go.textContent='Waiting for model…';
+  $('announce').textContent='The model is starting. Your sentence will be analyzed automatically.';
+  await new Promise(resolve=>setTimeout(resolve,5000));
+  if(signal.aborted)throw signal.reason;
+  response=await fetch('/predict',request);
+ }
  const data=await response.json().catch(()=>null);
  if(!response.ok){
  const detail=data?.detail;
@@ -217,15 +238,15 @@ form.onsubmit=async e=>{
  revision++;status('online');show(data);
  }catch(err){
  state='error';let msg=err.message;
- if(err.name==='TimeoutError'||err instanceof TypeError){revision++;status('offline');msg=err instanceof TypeError?'Cannot reach Bhavana. Check your connection and retry.':'Request timed out. The server may still be starting. Please retry.'}
- $('error').textContent=msg;toast(msg);
+ if(err.name==='TimeoutError'||err.name==='AbortError'||err instanceof TypeError){revision++;status('offline');msg=err instanceof TypeError?'Cannot reach Bhavana. Check your connection and retry.':'Request timed out. The server may still be starting. Please retry.'}
+ $('announce').textContent='';$('error').textContent=msg;toast(msg);
  }finally{
  clearInterval(timer);busy=false;words.readOnly=false;form.classList.remove('busy');form.removeAttribute('aria-busy');go.replaceChildren('Analyze emotion ',arrow);sync();
  }
 };
 const ordered=data=>keys.slice().sort((a,b)=>data.all_probabilites[b]-data.all_probabilites[a]);
 function show(data){
- clearInterval(typing);cancelAnimationFrame(animation);current=data;
+ cancelAnimationFrame(animation);current=data;
  words.value=data.text;sync();$('error').textContent='';
  const k=data.predicted_emotion,conf=data.confidence;
  theme(k,'result');$('winner').textContent=cap(k);icon($('winner'),emotions[k][5]);
